@@ -112,8 +112,8 @@ tr.warn td{background:var(--warnbg)}
         <p class="note">쓰시는 공수표 엑셀(.xlsx)을 올리면 성명 칸과 날짜 칸을 찾아, 채우기 전에 어느 칸을 바꾸는지 먼저 보여 드립니다. 양식 모양은 바꾸지 않고 값만 넣은 사본을 내려드립니다. 병합 칸이 많은 오래된 양식도 대부분 읽을 수 있으니, 채우기 전 미리보기에서 칸이 맞는지 확인해 주세요. 파일은 브라우저 안에서만 읽고 서버로 보내지 않습니다. .xls 파일은 엑셀에서 .xlsx로 저장한 뒤 올려 주세요.</p>
       </div>
       <div id="tplDesc" hidden>
-        <input id="tplText" type="text" value="순번, 현장, 성명, 직종, 1~31, 합계, 출력일수, 비고" aria-label="칸 순서">
-        <p class="note">칸 이름을 쉼표로 적으면 그 순서로 공수표를 만듭니다. 날짜 칸은 1~31, 날짜마다 근무·연장 두 칸이면 1~31(근무/OT)로 적어 주세요.</p>
+        <input id="tplText" type="text" value="번호, 이름, 현장, 1~31, 합계, 근무일수, 메모" aria-label="칸 순서">
+        <p class="note">칸 이름을 쉼표로 적으면 그 순서로 공수표를 만듭니다. 날짜 칸은 1~31, 날짜마다 공수·연장 두 칸이면 1~31(공수/연장)으로 적어 주세요.</p>
       </div>
       <div class="row" style="margin-top:8px">
         <select id="tplUnit" aria-label="칸에 넣을 값"><option value="md">칸에 공수 넣기</option><option value="hours">칸에 시간 넣기 (내부 집계용 환산: 1공수=8시간 + 연장)</option></select>
@@ -146,8 +146,8 @@ const SAMPLE_CHAT = `--------------- 2026년 11월 2일 월요일 --------------
 [오반장] [오후 6:40] 강지호 윤시우 연장 1.5시간
 --------------- 2026년 11월 4일 수요일 ---------------
 [김반장] [오전 7:03] 한빛산단현장 출근 박도윤 이서준 정민재 한건우 / 최하준 결근(병원)
-[오반장] [오전 7:15] 한빛산단현장 2조 출근 강지호 윤시우 장은우 김태윤
-[오반장] [오전 7:16] 김태윤 신규 오늘부터
+[오반장] [오전 7:15] 한빛산단현장 2조 출근 강지호 윤시우 장은우 탁예준
+[오반장] [오전 7:16] 탁예준 신규 오늘부터
 [김반장] [오후 8:55] 이서준 연장 3시간`;
 const SAMPLE_ROSTER = `박도윤
 이서준
@@ -380,7 +380,7 @@ function dlgBody(p){
   const st = p.rep.structure, c = st.cols;
   return [
     `시트: 「${p.sheet}」`,
-    `성명 ${c.name}열 · 날짜 칸 ${st.dayCount}개${st.pairs ? '(근무/O·T 두 칸)' : ''}${c.total ? ` · 합계 ${c.total}열` : ''} · ${st.start}행부터`,
+    `성명 ${c.name}열 · 날짜 칸 ${st.dayCount}개${st.pairs ? '(공수·연장 두 칸)' : ''}${c.total ? ` · 합계 ${c.total}열` : ''} · ${st.start}행부터`,
     `넣을 칸 ${p.rep.plan.fill}개 (${p.rep.placed.length}명) · 지울 칸 ${p.rep.plan.clear}개`,
     p.rep.skipped.length ? `건너뛸 항목 ${p.rep.skipped.length}개 (확인 필요 등)` : '',
     ...p.rep.warnings.map(w => '주의: ' + w),
@@ -406,7 +406,7 @@ function askConfirm(p){
 function reportText(rep){
   if (!rep.ok) return '채우지 못했습니다. ' + rep.warnings.join(' ');
   const st = rep.structure, c = st.cols;
-  const lines = [`시트 「${rep.sheet}」에 ${rep.placed.length}명을 채웠습니다. (성명 ${c.name}열, 날짜 칸 ${st.dayCount}개${st.pairs ? '·근무/O·T 두 칸' : ''}${c.total ? `, 합계 ${c.total}열` : ''}, ${st.start}행부터)`];
+  const lines = [`시트 「${rep.sheet}」에 ${rep.placed.length}명을 채웠습니다. (성명 ${c.name}열, 날짜 칸 ${st.dayCount}개${st.pairs ? '·공수·연장 두 칸' : ''}${c.total ? `, 합계 ${c.total}열` : ''}, ${st.start}행부터)`];
   if (rep.skipped.length) lines.push(`건너뛴 항목 ${rep.skipped.length}개: ` + rep.skipped.slice(0, 5).join(' / ') + (rep.skipped.length > 5 ? ' …' : ''));
   rep.warnings.forEach(w => lines.push('주의: ' + w));
   if (rep.otherSheets && rep.otherSheets.length) lines.push(`결과 파일에 다른 시트도 그대로 남아 있습니다(${rep.otherSheets.join(', ')}). 공유 전에 급여·연락처 등이 없는지 확인하세요.`);

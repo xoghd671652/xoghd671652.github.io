@@ -9,7 +9,7 @@
   const DAYS_RE = /^(출력일수|출역일수|근무일수|출근일수|일수)$/;
   const SITE_RE = /^(현장|현장명|site)$/i;   // '소속'은 업체명일 수 있어 채우지 않는다
   const JOB_RE = /^(직종|공종)$/;
-  const NOTE_RE = /^(비고|특이사항)$/;
+  const NOTE_RE = /^(비고|특이사항|메모)$/;
   const WORK_RE = /^(근무|주간|정상|공수)$/i;
   const OT_RE = /^(o\/?t|연장|잔업)$/i;
   const NIGHT_RE = /^야간$/;
@@ -82,7 +82,7 @@
         const found = [];
         for (let c = nameCol + 1; c <= maxC; c++) {
           const cell = ws.getCell(rr, c);
-          if (cell.isMerged && cell.master && cell.master.address !== cell.address) continue;   // 병합된 날짜 칸(근무/O·T 위)은 한 번만
+          if (cell.isMerged && cell.master && cell.master.address !== cell.address) continue;   // 병합된 날짜 칸(공수·연장 두 칸 위)은 한 번만
           const d = dayOf(cellValue(ws, cell)); if (!d) continue;
           const prev = found[found.length - 1];
           if (prev && !d.y) {   // 일 번호만 있으면 1씩 늘어나는 연속 칸만 (말일 뒤 1일은 다음 달)
@@ -95,7 +95,7 @@
         if (found.length >= 5 && found.length > days.length) { days = found; dayRow = rr; }
       }
       if (!days.length) continue;
-      // 날짜마다 두 칸(근무/O·T): 다음 행에 근무·O/T 라벨이 있으면
+      // 날짜마다 두 칸(공수·연장): 다음 행에 공수·연장(근무·O/T 등) 라벨이 있으면
       const sub = r + 1 === dayRow ? r + 2 : r + 1;
       const labelAt = c => norm(cellValue(ws, ws.getCell(sub, c)));
       const night = days.slice(0, 3).some(d => NIGHT_RE.test(labelAt(d.col + 1)));   // 주간/야간 두 칸: 야간은 채우지 않는다
@@ -214,7 +214,7 @@
         for (const d of days) { const v = cellValue(ws, ws.getCell(r, d.col)); if (typeof v === 'number') { total += v; if (v) count++; } }
       }
       const fixedOk = clear || !pairs;
-      if (!fixedOk && (cols.total || cols.days)) report.skipped.push(`${n}: 지난 값을 남긴 근무/O·T 양식이라 합계 칸은 그대로 둠`);
+      if (!fixedOk && (cols.total || cols.days)) report.skipped.push(`${n}: 지난 값을 남긴 공수·연장 두 칸 양식이라 합계 칸은 그대로 둠`);
       if (fixedOk && cols.total && !isFormula(ws.getCell(r, cols.total))) ws.getCell(r, cols.total).value = total;
       if (fixedOk && cols.days && !isFormula(ws.getCell(r, cols.days))) ws.getCell(r, cols.days).value = count;
       if (cols.site && !norm(cellValue(ws, ws.getCell(r, cols.site)))) { const s = [...new Set(result.rows.filter(x => x.name === n && x.site).map(x => x.site))].join(', '); if (s) ws.getCell(r, cols.site).value = s; }
@@ -229,7 +229,7 @@
     return report;
   }
 
-  // 말로 설명한 양식: "순번, 현장, 성명, 직종, 1~31, 합계, 출력일수, 비고" / 날짜 칸을 "1~31(근무/OT)"로 쓰면 두 칸
+  // 말로 설명한 양식: "번호, 이름, 현장, 1~31, 합계, 근무일수, 메모" / 날짜 칸을 "1~31(공수/연장)"로 쓰면 두 칸
   function buildFromDescription(ExcelJS, desc, result, opts = {}) {
     const unit = opts.unit || 'md', hoursPerMd = opts.hoursPerMd || 8;
     const tokens = String(desc).split(/[,，\n]/).map(s => s.trim()).filter(Boolean);
@@ -244,8 +244,8 @@
     for (const tk of tokens) {
       const k = norm(tk);
       if (/^(1~31|1~말일|날짜|일자|일별|1일~말일|1~30)/.test(k)) {
-        hasDays = true; pairs = /근무.*(ot|연장|야간)/i.test(k);
-        for (let d = 1; d <= last; d++) { const dow = '일월화수목금토'[new Date(y, m - 1, d).getDay()]; if (pairs) { head.push(`${d}(${dow})`, ''); sub.push('근무', 'O/T'); plan.push({ day: d, part: 'work' }, { day: d, part: 'ot' }); } else { head.push(d); sub.push(dow); plan.push({ day: d }); } }
+        hasDays = true; pairs = /(근무|공수).*(ot|연장|야간)/i.test(k);
+        for (let d = 1; d <= last; d++) { const dow = '일월화수목금토'[new Date(y, m - 1, d).getDay()]; if (pairs) { head.push(`${d}(${dow})`, ''); sub.push('공수', '연장'); plan.push({ day: d, part: 'work' }, { day: d, part: 'ot' }); } else { head.push(d); sub.push(dow); plan.push({ day: d }); } }
       } else { head.push(tk); sub.push(''); plan.push({ key: k }); }
     }
     if (!hasDays) return { error: '날짜 칸이 없습니다. "1~31"을 칸 목록에 넣어 주세요.' };
